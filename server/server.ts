@@ -58,6 +58,7 @@ import {
   reconcileCrawlOutcomes,
 } from './lib/crawl-acceptance';
 import { listDomainDirectories, readApprovedDomain } from './lib/corpus';
+import { isRemovedDomain, REMOVED_DOMAIN_ERROR } from './lib/removed-domains';
 import { generateTableOfContents, mergeMarkdownContent } from './lib/markdown-merge';
 import { resolveSnapshotSelector } from './lib/snapshot-selector';
 import { canonicalDomain, canonicalizeUrl } from './lib/url-canonicalization';
@@ -458,6 +459,9 @@ app.post('/api/docs/save', async (req, res) => {
       });
     }
     const { domain, domainPath } = safeDomainPath;
+    if (isRemovedDomain(domain)) {
+      return res.status(451).json({ success: false, error: REMOVED_DOMAIN_ERROR });
+    }
     const timestamp = requestedTimestamp;
     await fs.ensureDir(domainPath);
     console.log('Saving to domain path:', domainPath);
@@ -1968,6 +1972,11 @@ app.post('/api/crawl/start', async (req, res) => {
 
     if (!body.url) {
       res.status(400).json({ success: false, error: 'Missing required field: url' });
+      return;
+    }
+
+    if (isRemovedDomain(body.url)) {
+      res.status(451).json({ success: false, error: REMOVED_DOMAIN_ERROR });
       return;
     }
 
